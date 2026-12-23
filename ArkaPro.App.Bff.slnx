@@ -1,0 +1,4 @@
+<Solution>
+  <Project Path="ArkaPro.App.Bff/ArkaPro.App.Bff.csproj" />
+  <Project Path="ArkaPro.App.Bff.Core/ArkaPro.App.Bff.Core.csproj" />
+</Solution>

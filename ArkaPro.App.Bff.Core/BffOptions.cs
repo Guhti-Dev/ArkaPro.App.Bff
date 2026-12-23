@@ -1,0 +1,44 @@
+namespace ArkaPro.App.Bff.Core;
+
+/// <summary>Configuração do BFF (seção Bff).</summary>
+public class BffOptions
+{
+    /// <summary>Endereços do front que podem chamar o BFF com cookie (CORS e conferência de Origin).</summary>
+    public List<string> AllowedOrigins { get; set; } = [];
+
+    /// <summary>
+    /// Cookies só por HTTPS, com prefixo __Host- (padrão). Em desenvolvimento por http pode ser
+    /// false: os cookies perdem o prefixo e o Secure.
+    /// </summary>
+    public bool SecureCookies { get; set; } = true;
+
+    /// <summary>Pasta das chaves do Data Protection (volume /keys no container).</summary>
+    public string KeysPath { get; set; } = "/keys";
+
+    /// <summary>Renova o token de acesso quando faltar menos que isto para vencer.</summary>
+    public int RefreshBeforeSeconds { get; set; } = 60;
+
+    /// <summary>
+    /// Caminhos que funcionam sem sessão e sem CSRF (o app decide o que é público). Hoje: a
+    /// aprovação de orçamento pelo link enviado ao cliente.
+    /// </summary>
+    public List<string> AnonymousPrefixes { get; set; } = ["/api/budgets/public"];
+
+    /// <summary>Caminhos do app que nunca passam pelo BFF (rotas internas entre serviços).</summary>
+    public List<string> BlockedPrefixes { get; set; } = ["/api/internal", "/internal"];
+}
+
+/// <summary>Serviço de autenticação (seção Auth). ApiKey = a do "bff" em Clients do Auth.</summary>
+public class AuthServiceOptions
+{
+    public string BaseUrl { get; set; } = string.Empty;
+    public string ApiKey { get; set; } = string.Empty;
+    public int TimeoutSeconds { get; set; } = 20;
+}
+
+/// <summary>O app (arkapro-api), destino do proxy (seção App).</summary>
+public class AppServiceOptions
+{
+    public string BaseUrl { get; set; } = string.Empty;
+    public int TimeoutSeconds { get; set; } = 120;
+}
