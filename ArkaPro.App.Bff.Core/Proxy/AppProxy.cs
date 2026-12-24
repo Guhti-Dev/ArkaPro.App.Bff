@@ -9,7 +9,7 @@ using Yarp.ReverseProxy.Transforms;
 namespace ArkaPro.App.Bff.Core.Proxy;
 
 /// <summary>
-/// /api/** → arkapro-api (YARP). Tira Cookie e Authorization vindos do navegador e põe o
+/// /api/financial/** → ArkaPro.Financial.Api e o resto de /api/** → arkapro-api (YARP). Tira Cookie e Authorization vindos do navegador e põe o
 /// Bearer da sessão do cookie. Sem sessão, segue sem token (as rotas públicas funcionam; as
 /// outras respondem 401 e o front volta ao login). Uploads e downloads passam em streaming.
 /// </summary>
@@ -17,6 +17,8 @@ public static class AppProxy
 {
     public const string RouteId = "app";
     public const string ClusterId = "app";
+    public const string FinancialRouteId = "financial";
+    public const string FinancialClusterId = "financial";
 
     public static IReverseProxyBuilder AddAppProxy(this IServiceCollection services, IConfiguration configuration)
     {
@@ -24,7 +26,7 @@ public static class AppProxy
         if (string.IsNullOrWhiteSpace(app.BaseUrl))
             throw new InvalidOperationException("App__BaseUrl não configurada (endereço interno do arkapro-api, ex.: http://arkapro-backend:8080).");
 
-        var routes = new[]
+        var routes = new List<RouteConfig>
         {
             new RouteConfig
             {
@@ -35,7 +37,7 @@ public static class AppProxy
                 Match     = new RouteMatch { Path = "/api/{**catch-all}" },
             },
         };
-        var clusters = new[]
+        var clusters = new List<ClusterConfig>
         {
             new ClusterConfig
             {
@@ -44,6 +46,25 @@ public static class AppProxy
                 HttpRequest  = new ForwarderRequestConfig { ActivityTimeout = TimeSpan.FromSeconds(Math.Clamp(app.TimeoutSeconds, 10, 600)) },
             },
         };
+
+        // Financeiro: mesma sessão e mesmos transforms; ordem menor que a do app para ganhar dele
+        var financial = configuration.GetSection("Financial").Get<FinancialServiceOptions>() ?? new FinancialServiceOptions();
+        if (!string.IsNullOrWhiteSpace(financial.BaseUrl))
+        {
+            routes.Add(new RouteConfig
+            {
+                RouteId   = FinancialRouteId,
+                ClusterId = FinancialClusterId,
+                Order     = 50,
+                Match     = new RouteMatch { Path = "/api/financial/{**catch-all}" },
+            });
+            clusters.Add(new ClusterConfig
+            {
+                ClusterId    = FinancialClusterId,
+                Destinations = new Dictionary<string, DestinationConfig> { ["arkapro-financial-api"] = new() { Address = financial.BaseUrl } },
+                HttpRequest  = new ForwarderRequestConfig { ActivityTimeout = TimeSpan.FromSeconds(Math.Clamp(financial.TimeoutSeconds, 10, 600)) },
+            });
+        }
 
         return services.AddReverseProxy()
             .LoadFromMemory(routes, clusters)

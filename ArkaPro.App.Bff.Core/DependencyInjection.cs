@@ -20,6 +20,7 @@ public static class DependencyInjection
         services.Configure<BffOptions>(configuration.GetSection("Bff"));
         services.Configure<AuthServiceOptions>(configuration.GetSection("Auth"));
         services.Configure<AppServiceOptions>(configuration.GetSection("App"));
+        services.Configure<FinancialServiceOptions>(configuration.GetSection("Financial"));
         var bff  = configuration.GetSection("Bff").Get<BffOptions>() ?? new BffOptions();
         var auth = configuration.GetSection("Auth").Get<AuthServiceOptions>() ?? new AuthServiceOptions();
         var app  = configuration.GetSection("App").Get<AppServiceOptions>() ?? new AppServiceOptions();

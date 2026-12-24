@@ -36,6 +36,16 @@ public class AuthServiceOptions
     public int TimeoutSeconds { get; set; } = 20;
 }
 
+/// <summary>
+/// Financeiro (ArkaPro.Financial.Api), destino de /api/financial/** (seção Financial). Vazio = a
+/// rota não existe (cai no app e responde 404).
+/// </summary>
+public class FinancialServiceOptions
+{
+    public string BaseUrl { get; set; } = string.Empty;
+    public int TimeoutSeconds { get; set; } = 60;
+}
+
 /// <summary>O app (arkapro-api), destino do proxy (seção App).</summary>
 public class AppServiceOptions
 {
