@@ -78,6 +78,31 @@ public sealed class SessionManager
         }
     }
 
+    /// <summary>
+    /// Renova agora, mesmo com folga no token (a organização ativa mudou e o business_id do token
+    /// precisa vir com ela). Passa pela mesma fila do refresh normal: chamadas atrasadas com o
+    /// cookie antigo recebem o mesmo resultado e o Auth não vê o refresh reusado.
+    /// </summary>
+    public async Task<(SessionState State, SessionData? Session)> RenewAsync(HttpContext context)
+    {
+        var session = _cookie.Read(context);
+        if (session is null) return (SessionState.None, null);
+        var key = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(session.RefreshToken)));
+        var lazy = _inflight.GetOrAdd(key, _ => new Lazy<Task<RefreshOutcome>>(() => RefreshAsync(key, session, context)));
+        var outcome = await lazy.Value;
+        switch (outcome.State)
+        {
+            case SessionState.Ready:
+                _cookie.Write(context, outcome.Session!);
+                return (SessionState.Ready, outcome.Session);
+            case SessionState.Ended:
+                _cookie.Clear(context);
+                return (SessionState.Ended, null);
+            default:
+                return (SessionState.Unavailable, null);
+        }
+    }
+
     /// <summary>Grava a sessão recém-emitida (login, cadastro).</summary>
     public SessionData Start(HttpContext context, AuthSession issued)
     {

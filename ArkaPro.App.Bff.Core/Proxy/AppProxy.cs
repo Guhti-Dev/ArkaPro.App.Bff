@@ -9,7 +9,9 @@ using Yarp.ReverseProxy.Transforms;
 namespace ArkaPro.App.Bff.Core.Proxy;
 
 /// <summary>
-/// /api/financial/** → ArkaPro.Financial.Api e o resto de /api/** → arkapro-api (YARP). Tira Cookie e Authorization vindos do navegador e põe o
+/// Roteia por prefixo (YARP): /api/financial/** → ArkaPro.Financial.Api; organizações →
+/// ArkaPro.App.Api; clientes, perfil e sessão → ArkaPro.Customer.Api; orçamentos, configurações e
+/// catálogo → ArkaPro.Order.Api; o resto de /api/** → ArkaPro.Business.Api (seção Business). Tira Cookie e Authorization vindos do navegador e põe o
 /// Bearer da sessão do cookie. Sem sessão, segue sem token (as rotas públicas funcionam; as
 /// outras respondem 401 e o front volta ao login). Uploads e downloads passam em streaming.
 /// </summary>
@@ -19,12 +21,25 @@ public static class AppProxy
     public const string ClusterId = "app";
     public const string FinancialRouteId = "financial";
     public const string FinancialClusterId = "financial";
+    public const string CustomerClusterId = "customer";
+    public const string OrderClusterId = "order";
+    public const string AppClusterId = "app-api";
+
+    /// <summary>Prefixos (depois de /api/) que vão para o ArkaPro.App.Api.</summary>
+    public static readonly string[] AppPrefixes = ["organizations"];
+
+    /// <summary>Prefixos (depois de /api/) que vão para o ArkaPro.Customer.Api.</summary>
+    public static readonly string[] CustomerPrefixes = ["clients", "profile", "session"];
+
+    /// <summary>Prefixos (depois de /api/) que vão para o ArkaPro.Order.Api (inclui /api/budgets/public, anônima).</summary>
+    public static readonly string[] OrderPrefixes =
+        ["budgets", "budget-settings", "budget-sections", "budget-analyses", "services", "categories", "unit-of-measures"];
 
     public static IReverseProxyBuilder AddAppProxy(this IServiceCollection services, IConfiguration configuration)
     {
-        var app = configuration.GetSection("App").Get<AppServiceOptions>() ?? new AppServiceOptions();
-        if (string.IsNullOrWhiteSpace(app.BaseUrl))
-            throw new InvalidOperationException("App__BaseUrl não configurada (endereço interno do arkapro-api, ex.: http://arkapro-backend:8080).");
+        var business = configuration.GetSection("Business").Get<BusinessServiceOptions>() ?? new BusinessServiceOptions();
+        if (string.IsNullOrWhiteSpace(business.BaseUrl))
+            throw new InvalidOperationException("Business__BaseUrl não configurada (endereço interno do ArkaPro.Business.Api, ex.: http://arkapro-business-api:8080).");
 
         var routes = new List<RouteConfig>
         {
@@ -42,10 +57,19 @@ public static class AppProxy
             new ClusterConfig
             {
                 ClusterId    = ClusterId,
-                Destinations = new Dictionary<string, DestinationConfig> { ["arkapro-api"] = new() { Address = app.BaseUrl } },
-                HttpRequest  = new ForwarderRequestConfig { ActivityTimeout = TimeSpan.FromSeconds(Math.Clamp(app.TimeoutSeconds, 10, 600)) },
+                Destinations = new Dictionary<string, DestinationConfig> { ["arkapro-business-api"] = new() { Address = business.BaseUrl } },
+                HttpRequest  = new ForwarderRequestConfig { ActivityTimeout = TimeSpan.FromSeconds(Math.Clamp(business.TimeoutSeconds, 10, 600)) },
             },
         };
+
+        // Customer e Order: mesma sessão e mesmos transforms; ordem menor que a do Business para ganhar dele.
+        // Cada prefixo tem duas rotas: o próprio caminho (/api/clients) e o que vem depois (/api/clients/...).
+        var customer = configuration.GetSection("Customer").Get<CustomerServiceOptions>() ?? new CustomerServiceOptions();
+        var order = configuration.GetSection("Order").Get<OrderServiceOptions>() ?? new OrderServiceOptions();
+        AddService(routes, clusters, CustomerClusterId, "arkapro-customer-api", customer.BaseUrl, customer.TimeoutSeconds, CustomerPrefixes);
+        AddService(routes, clusters, OrderClusterId, "arkapro-order-api", order.BaseUrl, order.TimeoutSeconds, OrderPrefixes);
+        var appApi = configuration.GetSection("App").Get<AppServiceOptions>() ?? new AppServiceOptions();
+        AddService(routes, clusters, AppClusterId, "arkapro-app-api", appApi.BaseUrl, appApi.TimeoutSeconds, AppPrefixes);
 
         // Financeiro: mesma sessão e mesmos transforms; ordem menor que a do app para ganhar dele
         var financial = configuration.GetSection("Financial").Get<FinancialServiceOptions>() ?? new FinancialServiceOptions();
@@ -66,6 +90,29 @@ public static class AppProxy
             });
         }
 
+        return Build(services, routes, clusters);
+    }
+
+    private static void AddService(List<RouteConfig> routes, List<ClusterConfig> clusters, string clusterId, string destination,
+        string baseUrl, int timeoutSeconds, IEnumerable<string> prefixes)
+    {
+        if (string.IsNullOrWhiteSpace(baseUrl))
+            throw new InvalidOperationException($"BaseUrl de {destination} não configurada.");
+        foreach (var prefix in prefixes)
+        {
+            routes.Add(new RouteConfig { RouteId = $"{clusterId}-{prefix}", ClusterId = clusterId, Order = 60, Match = new RouteMatch { Path = $"/api/{prefix}" } });
+            routes.Add(new RouteConfig { RouteId = $"{clusterId}-{prefix}-sub", ClusterId = clusterId, Order = 60, Match = new RouteMatch { Path = $"/api/{prefix}/{{**rest}}" } });
+        }
+        clusters.Add(new ClusterConfig
+        {
+            ClusterId    = clusterId,
+            Destinations = new Dictionary<string, DestinationConfig> { [destination] = new() { Address = baseUrl } },
+            HttpRequest  = new ForwarderRequestConfig { ActivityTimeout = TimeSpan.FromSeconds(Math.Clamp(timeoutSeconds, 10, 600)) },
+        });
+    }
+
+    private static IReverseProxyBuilder Build(IServiceCollection services, List<RouteConfig> routes, List<ClusterConfig> clusters)
+    {
         return services.AddReverseProxy()
             .LoadFromMemory(routes, clusters)
             .AddTransforms(ctx =>

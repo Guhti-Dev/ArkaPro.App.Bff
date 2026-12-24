@@ -46,8 +46,35 @@ public class FinancialServiceOptions
     public int TimeoutSeconds { get; set; } = 60;
 }
 
-/// <summary>O app (arkapro-api), destino do proxy (seção App).</summary>
+/// <summary>
+/// ArkaPro.Business.Api, destino padrão do proxy (seção Business): empresa, onboarding, arquivos,
+/// notificações, assinatura e tudo o que não for de App, Customer ou Order.
+/// </summary>
+public class BusinessServiceOptions
+{
+    public string BaseUrl { get; set; } = string.Empty;
+    public int TimeoutSeconds { get; set; } = 120;
+}
+
+/// <summary>
+/// ArkaPro.App.Api (seção App): a conta e as organizações do usuário (/api/organizations/**) e a
+/// troca da organização ativa.
+/// </summary>
 public class AppServiceOptions
+{
+    public string BaseUrl { get; set; } = string.Empty;
+    public int TimeoutSeconds { get; set; } = 60;
+}
+
+/// <summary>ArkaPro.Customer.Api (seção Customer): clientes, perfil e sessão do app.</summary>
+public class CustomerServiceOptions
+{
+    public string BaseUrl { get; set; } = string.Empty;
+    public int TimeoutSeconds { get; set; } = 60;
+}
+
+/// <summary>ArkaPro.Order.Api (seção Order): orçamentos (inclusive o link público), configurações e catálogo.</summary>
+public class OrderServiceOptions
 {
     public string BaseUrl { get; set; } = string.Empty;
     public int TimeoutSeconds { get; set; } = 120;

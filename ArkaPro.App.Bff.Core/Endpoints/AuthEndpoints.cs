@@ -90,6 +90,27 @@ public static class AuthEndpoints
             return Relay(response);
         });
 
+        // Troca a organização ativa: o App.Api confere que o usuário faz parte e grava no Auth como
+        // principal; a sessão é renovada na hora e a resposta é a sessão nova (como no login).
+        app.MapPost("/api/auth/organization", async (HttpContext ctx, SessionManager sessions, OrganizationClient organizations, AppSessionClient appClient) =>
+        {
+            var body = await ReadBodyAsync(ctx);
+            if (body?["organizationId"]?.GetValue<string>() is not { } raw || !Guid.TryParse(raw, out var organizationId))
+                return Results.Json(new { type = "validation_error", title = "Informe a organização.", status = 400 }, statusCode: 400);
+
+            var (state, session) = await sessions.GetAsync(ctx);
+            if (state == SessionState.Unavailable) return Relay(ServiceResponse.Unavailable("autenticação"));
+            if (session is null) return Unauthorized();
+
+            var selected = await organizations.SelectAsync(session.AccessToken, organizationId, ctx.RequestAborted);
+            if (!selected.Ok) return Relay(selected);
+
+            var (renewed, next) = await sessions.RenewAsync(ctx);
+            if (renewed == SessionState.Unavailable) return Relay(ServiceResponse.Unavailable("autenticação"));
+            if (next is null) return Unauthorized();
+            return Relay(await appClient.GetSessionAsync(next.AccessToken, null, ctx.RequestAborted));
+        });
+
         app.MapGet("/api/auth/csrf", (HttpContext ctx, CsrfProtection csrf) =>
             Results.Json(new { csrfToken = csrf.EnsureToken(ctx) }));
 

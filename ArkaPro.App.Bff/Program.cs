@@ -23,8 +23,9 @@ var app = builder.Build();
 app.UseForwardedHeaders();
 
 app.MapGet("/health", () => Results.Text("ok"));
-app.MapGet("/health/details", async (IHttpClientFactory http, IOptions<AuthServiceOptions> auth, IOptions<AppServiceOptions> appOptions,
-    IOptions<FinancialServiceOptions> financial, IKeyManager keys, CancellationToken ct) =>
+app.MapGet("/health/details", async (IHttpClientFactory http, IOptions<AuthServiceOptions> auth, IOptions<BusinessServiceOptions> businessOptions, IOptions<AppServiceOptions> appOptions,
+    IOptions<FinancialServiceOptions> financial, IOptions<CustomerServiceOptions> customer, IConfiguration configuration,
+    IKeyManager keys, CancellationToken ct) =>
 {
     async Task<string> Ping(string baseUrl)
     {
@@ -42,7 +43,10 @@ app.MapGet("/health/details", async (IHttpClientFactory http, IOptions<AuthServi
     return Results.Json(new
     {
         auth = await Ping(auth.Value.BaseUrl),
-        app  = await Ping(appOptions.Value.BaseUrl),
+        app = await Ping(appOptions.Value.BaseUrl),
+        business = await Ping(businessOptions.Value.BaseUrl),
+        customer = await Ping(customer.Value.BaseUrl),
+        order = await Ping(configuration["Order:BaseUrl"] ?? string.Empty),
         financial = string.IsNullOrWhiteSpace(financial.Value.BaseUrl) ? "disabled" : await Ping(financial.Value.BaseUrl),
         dataProtection = new { keys = keys.GetAllKeys().Count(k => !k.IsRevoked && k.ExpirationDate > now) },
     });
