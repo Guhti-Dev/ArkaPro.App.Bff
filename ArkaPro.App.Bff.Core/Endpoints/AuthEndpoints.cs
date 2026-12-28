@@ -111,6 +111,16 @@ public static class AuthEndpoints
             return Relay(await appClient.GetSessionAsync(next.AccessToken, null, ctx.RequestAborted));
         });
 
+        // Renova a sessão agora (ex.: a organização ativa foi excluída): o token novo sai com a
+        // principal que sobrou, ou sem nenhuma. Responde a sessão nova, como no login.
+        app.MapPost("/api/auth/session/renew", async (HttpContext ctx, SessionManager sessions, AppSessionClient appClient) =>
+        {
+            var (renewed, next) = await sessions.RenewAsync(ctx);
+            if (renewed == SessionState.Unavailable) return Relay(ServiceResponse.Unavailable("autenticação"));
+            if (next is null) return Unauthorized();
+            return Relay(await appClient.GetSessionAsync(next.AccessToken, null, ctx.RequestAborted));
+        });
+
         app.MapGet("/api/auth/csrf", (HttpContext ctx, CsrfProtection csrf) =>
             Results.Json(new { csrfToken = csrf.EnsureToken(ctx) }));
 

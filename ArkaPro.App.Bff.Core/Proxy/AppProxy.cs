@@ -26,7 +26,7 @@ public static class AppProxy
     public const string AppClusterId = "app-api";
 
     /// <summary>Prefixos (depois de /api/) que vão para o ArkaPro.App.Api.</summary>
-    public static readonly string[] AppPrefixes = ["organizations"];
+    public static readonly string[] AppPrefixes = ["organizations", "account"];
 
     /// <summary>Prefixos (depois de /api/) que vão para o ArkaPro.Customer.Api.</summary>
     public static readonly string[] CustomerPrefixes = ["clients", "profile", "session"];
