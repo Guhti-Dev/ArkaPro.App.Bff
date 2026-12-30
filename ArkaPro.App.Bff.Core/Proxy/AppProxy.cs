@@ -9,7 +9,7 @@ using Yarp.ReverseProxy.Transforms;
 namespace ArkaPro.App.Bff.Core.Proxy;
 
 /// <summary>
-/// Roteia por prefixo (YARP): /api/financial/** → ArkaPro.Financial.Api; organizações →
+/// Roteia por prefixo (YARP): /api/financial/** → ArkaPro.Financial.Api; /api/sales/** → ArkaPro.Sales.Api; organizações →
 /// ArkaPro.App.Api; clientes, perfil e sessão → ArkaPro.Customer.Api; orçamentos, configurações e
 /// catálogo → ArkaPro.Order.Api; o resto de /api/** → ArkaPro.Business.Api (seção Business). Tira Cookie e Authorization vindos do navegador e põe o
 /// Bearer da sessão do cookie. Sem sessão, segue sem token (as rotas públicas funcionam; as
@@ -21,6 +21,8 @@ public static class AppProxy
     public const string ClusterId = "app";
     public const string FinancialRouteId = "financial";
     public const string FinancialClusterId = "financial";
+    public const string SalesRouteId = "sales";
+    public const string SalesClusterId = "sales";
     public const string CustomerClusterId = "customer";
     public const string OrderClusterId = "order";
     public const string AppClusterId = "app-api";
@@ -87,6 +89,25 @@ public static class AppProxy
                 ClusterId    = FinancialClusterId,
                 Destinations = new Dictionary<string, DestinationConfig> { ["arkapro-financial-api"] = new() { Address = financial.BaseUrl } },
                 HttpRequest  = new ForwarderRequestConfig { ActivityTimeout = TimeSpan.FromSeconds(Math.Clamp(financial.TimeoutSeconds, 10, 600)) },
+            });
+        }
+
+        // Vendas: mesmo esquema do Financeiro (fotos dos produtos em /api/sales/media/**, sem login)
+        var sales = configuration.GetSection("Sales").Get<SalesServiceOptions>() ?? new SalesServiceOptions();
+        if (!string.IsNullOrWhiteSpace(sales.BaseUrl))
+        {
+            routes.Add(new RouteConfig
+            {
+                RouteId   = SalesRouteId,
+                ClusterId = SalesClusterId,
+                Order     = 50,
+                Match     = new RouteMatch { Path = "/api/sales/{**catch-all}" },
+            });
+            clusters.Add(new ClusterConfig
+            {
+                ClusterId    = SalesClusterId,
+                Destinations = new Dictionary<string, DestinationConfig> { ["arkapro-sales-api"] = new() { Address = sales.BaseUrl } },
+                HttpRequest  = new ForwarderRequestConfig { ActivityTimeout = TimeSpan.FromSeconds(Math.Clamp(sales.TimeoutSeconds, 10, 600)) },
             });
         }
 

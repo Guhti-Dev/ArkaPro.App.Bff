@@ -47,6 +47,16 @@ public class FinancialServiceOptions
 }
 
 /// <summary>
+/// Vendas (ArkaPro.Sales.Api), destino de /api/sales/** (seção Sales). Vazio = a rota não existe
+/// (cai no app e responde 404).
+/// </summary>
+public class SalesServiceOptions
+{
+    public string BaseUrl { get; set; } = string.Empty;
+    public int TimeoutSeconds { get; set; } = 60;
+}
+
+/// <summary>
 /// ArkaPro.Business.Api, destino padrão do proxy (seção Business): empresa, onboarding, arquivos,
 /// notificações, assinatura e tudo o que não for de App, Customer ou Order.
 /// </summary>
